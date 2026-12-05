@@ -11,7 +11,7 @@ const S = {
   map: false, paused: false, sens: 1.5, sensFile: 1,
   // auto-gain per source: on for live sound so every frequency shows a figure
   auto: { tone: false, mic: true, file: true },
-  micDrive: 'pitch', fresh: true,
+  micDrive: 'full', fresh: true,
 };
 
 const audio = new AudioEngine();

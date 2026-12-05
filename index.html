@@ -78,12 +78,12 @@
         <div class="meter"><div id="micLevel"></div></div>
         <label class="field">Drive the plate with
           <div class="seg small" data-name="micDrive">
-            <button data-value="pitch" class="on">Your pitch (repeatable)</button>
-            <button data-value="full">Full sound</button>
+            <button data-value="full" class="on">Full sound</button>
+            <button data-value="pitch">Your pitch (repeatable)</button>
           </div>
         </label>
         <label class="toggle"><input type="checkbox" id="fresh" checked> Fresh sand for each new note</label>
-        <p class="note">Every pitch forms a figure, and the same note always gives the same one. Hold a steady hum, whistle or sung note for a few seconds. "Full sound" drives the plate with all the overtones too, like a real plate next to a speaker.</p>
+        <p class="note">"Full sound" drives the plate with everything the mic hears, note and overtones together, like a real plate next to a speaker. "Your pitch" uses only the note you sing, so the same note always gives the same figure.</p>
         <label class="field">Sensitivity (quieter sounds count) <input id="sens" type="range" min="0.2" max="6" step="0.05" value="1.5"></label>
         <p class="readout" id="micPitch">—</p>
       </div>
