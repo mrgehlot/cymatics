@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cymatics · Chladni plate simulator</title>
+<meta name="description" content="See sound. A physically based Chladni plate: sand gathers on the nodal lines of a vibrating plate driven by a tone, your microphone or a song.">
+<meta name="theme-color" content="#0d0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316181c'/%3E%3Cpath d='M4 16h24M16 4v24M7 7l18 18M25 7 7 25' stroke='%23e6d6b0' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Cymatics</h1>
+    <p>A Chladni plate you can drive with a tone, your voice or a song.</p>
+  </div>
+  <a class="gh" href="https://github.com/mrgehlot/cymatics" target="_blank" rel="noopener">Source on GitHub</a>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Plate">
+    <div class="plate-wrap" id="plateWrap">
+      <canvas id="plate" aria-label="Vibrating plate with sand"></canvas>
+      <div class="hud">
+        <div class="hud-freq"><span id="hudFreq">—</span><small id="hudNote"></small></div>
+        <div class="hud-mode" id="hudMode"></div>
+      </div>
+      <div class="hud-right" id="hudGamma"></div>
+      <button class="overlay-start" id="micPrompt" hidden>Allow microphone</button>
+    </div>
+    <div class="spectrum-wrap">
+      <canvas id="spectrum" aria-label="Plate response and input spectrum"></canvas>
+      <div class="spectrum-legend"><span class="lg resp">Plate response</span><span class="lg live">Input spectrum</span><span class="hint">Click to drive the plate at a frequency</span></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="group">
+      <h2>Sound source</h2>
+      <div class="seg" data-name="source">
+        <button data-value="tone" class="on">Tone</button>
+        <button data-value="mic">Microphone</button>
+        <button data-value="file">Audio file</button>
+      </div>
+
+      <div class="src" data-src="tone">
+        <div class="freq-row">
+          <input id="freqNum" type="number" min="20" max="6000" step="0.1" inputmode="decimal" aria-label="Frequency in hertz">
+          <span class="unit">Hz</span>
+        </div>
+        <input id="freqSlider" type="range" min="0" max="1000" step="1" aria-label="Frequency">
+        <div class="nudges">
+          <button data-nudge="oct-">÷2</button>
+          <button data-nudge="-10">−10</button>
+          <button data-nudge="-1">−1</button>
+          <button data-nudge="1">+1</button>
+          <button data-nudge="10">+10</button>
+          <button data-nudge="oct+">×2</button>
+        </div>
+        <label class="field">Waveform
+          <div class="seg small" data-name="wave">
+            <button data-value="sine" class="on">Sine</button>
+            <button data-value="triangle">Triangle</button>
+            <button data-value="square">Square</button>
+            <button data-value="sawtooth">Saw</button>
+          </div>
+        </label>
+        <div class="row">
+          <label class="toggle"><input type="checkbox" id="sweep"> Sweep slowly</label>
+          <label class="toggle"><input type="checkbox" id="hear"> Play tone</label>
+        </div>
+        <label class="field">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.35"></label>
+      </div>
+
+      <div class="src" data-src="mic" hidden>
+        <button class="primary" id="micBtn">Start microphone</button>
+        <div class="meter"><div id="micLevel"></div></div>
+        <p class="note">Sing or whistle a steady note: pure tones make the sharpest figures. Speech changes pitch constantly, so the sand keeps rearranging.</p>
+        <label class="field">Sensitivity <input id="sens" type="range" min="0.2" max="6" step="0.05" value="1.5"></label>
+        <p class="readout" id="micPitch">—</p>
+      </div>
+
+      <div class="src" data-src="file" hidden>
+        <label class="file-btn"><input type="file" id="fileIn" accept="audio/*"> Choose an audio file</label>
+        <p class="note" id="fileName">Nothing loaded. The file stays on your device.</p>
+        <button id="filePlay" disabled>Pause</button>
+        <label class="field">Sensitivity <input id="sensFile" type="range" min="0.2" max="6" step="0.05" value="1"></label>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Plate</h2>
+      <label class="field">Shape
+        <div class="seg small" data-name="shape">
+          <button data-value="square" class="on">Square</button>
+          <button data-value="circle">Round</button>
+        </div>
+      </label>
+      <label class="field">Driven at
+        <div class="seg small" data-name="drive">
+          <button data-value="center" class="on">Centre</button>
+          <button data-value="off">Off-centre</button>
+          <button data-value="edge">Edge</button>
+        </div>
+      </label>
+      <label class="field">Drive strength <output id="powerOut"></output>
+        <input id="power" type="range" min="1" max="14" step="0.1" value="6"></label>
+      <label class="field">Resonance sharpness (Q) <output id="qOut"></output>
+        <input id="q" type="range" min="8" max="120" step="1" value="40"></label>
+    </section>
+
+    <section class="group">
+      <h2>Sand</h2>
+      <label class="field">Grains <output id="countOut"></output>
+        <input id="count" type="range" min="5000" max="120000" step="1000" value="45000"></label>
+      <div class="row wrap">
+        <button id="sprinkle">Sprinkle fresh sand</button>
+        <button id="pause">Pause</button>
+        <button id="snap">Save image</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="map"> Show vibration map</label>
+    </section>
+
+    <section class="group">
+      <h2>Resonances <small id="resHint"></small></h2>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <details class="group how">
+      <summary>How the physics works</summary>
+      <p>The plate vibrates as a sum of its <b>normal modes</b>. For the square plate these are the classic Chladni/Rayleigh shapes <i>cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)</i>, with frequency rising as <i>n² + m²</i>. The round plate uses Bessel modes <i>J<sub>n</sub>(kr)·cos(nθ)</i>, with <i>n</i> nodal diameters and rings set by the zeros of <i>J<sub>n</sub>′</i>.</p>
+      <p>Each mode answers the driving force like a damped resonator with sharpness <i>Q</i>. A mode whose shape is zero at the drive point is never excited, so a plate driven at its centre shows only centre-symmetric figures, just like the real experiment.</p>
+      <p>A grain leaves the surface only when the plate's local acceleration exceeds gravity (Γ&nbsp;=&nbsp;a/g&nbsp;&gt;&nbsp;1). Each bounce lands it somewhere random nearby, so grains wander until they reach the quiet band around a <b>nodal line</b>, where they stop. Turn up the drive and those bands get narrower, so the lines get sharper.</p>
+      <p>Microphone and file input are split into their strongest frequencies. Each one drives the plate. Frequencies add in energy and modes at the same frequency add with phase.</p>
+      <p class="keys">Keys: <kbd>←</kbd><kbd>→</kbd> semitone · <kbd>↑</kbd><kbd>↓</kbd> 1&nbsp;Hz · <kbd>R</kbd> new sand · <kbd>M</kbd> map · <kbd>Space</kbd> pause</p>
+    </details>
+  </aside>
+</main>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
