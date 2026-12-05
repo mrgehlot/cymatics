@@ -106,7 +106,7 @@ export class AudioEngine {
    * Each peak is a sinusoidal force on the plate; `a` is its amplitude relative to a
    * reference level, scaled by the sensitivity.
    */
-  analyse(sensitivity) {
+  analyse(sensitivity, gateDb = -200) {
     if (!this.analyser) return { peaks: [], level: 0, spec: null };
     const an = this.analyser, spec = this.spec;
     an.getFloatFrequencyData(spec);
@@ -120,6 +120,8 @@ export class AudioEngine {
     const lo = Math.max(2, Math.floor(40 / binHz)), hi = Math.min(spec.length - 3, Math.ceil(6000 / binHz));
     let gmax = -Infinity;
     for (let i = lo; i < hi; i++) if (spec[i] > gmax) gmax = spec[i];
+    // noise gate: when nothing is louder than the gate, the plate isn't driven
+    if (gmax < gateDb) return { peaks: [], level, spec, binHz, gated: true };
     const floor = Math.max(-88, gmax - 32);
     const cand = [];
     for (let i = lo; i < hi; i++) {
@@ -138,7 +140,20 @@ export class AudioEngine {
       peaks.push({ f: c.f, db: c.db, a: Math.min(3, Math.pow(10, (c.db + 52) / 20) * sensitivity) });
       if (peaks.length === 5) break;
     }
-    return { peaks, level, spec, binHz };
+    // Fundamental pitch by harmonic product spectrum: the bin whose 1st, 2nd and 3rd
+    // harmonics are jointly loudest. Robust to the loudest overtone changing.
+    let best = -Infinity, bi = 0;
+    const p0 = Math.max(2, Math.floor(55 / binHz)), p1 = Math.min(Math.floor(1800 / binHz), Math.floor((spec.length - 2) / 3));
+    for (let i = p0; i < p1; i++) {
+      const v = spec[i] + Math.max(spec[2 * i - 1], spec[2 * i], spec[2 * i + 1]) + Math.max(spec[3 * i - 1], spec[3 * i], spec[3 * i + 1]);
+      if (v > best) { best = v; bi = i; }
+    }
+    let pitch = 0;
+    if (bi && spec[bi] > floor - 6) {
+      const a = spec[bi - 1], b = spec[bi], c = spec[bi + 1], d = a - 2 * b + c;
+      pitch = (bi + (d < 0 ? (0.5 * (a - c)) / d : 0)) * binHz;
+    }
+    return { peaks, level, spec, binHz, pitch, pitchA: peaks.length ? peaks[0].a : 0 };
   }
 }
 

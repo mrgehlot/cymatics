@@ -9,6 +9,9 @@ const S = {
   source: 'tone', freq: 0, wave: 'sine', sweep: false, hear: false, volume: 0.35,
   shape: 'square', drive: 'center', power: 6, Q: 40, count: 45000,
   map: false, paused: false, sens: 1.5, sensFile: 1,
+  // auto-gain per source: on for live sound so every frequency shows a figure
+  auto: { tone: false, mic: true, file: true },
+  micDrive: 'pitch', fresh: true,
 };
 
 const audio = new AudioEngine();
@@ -76,6 +79,7 @@ async function setSource(src) {
   S.source = src;
   seg('source', src);
   document.querySelectorAll('.src').forEach((el) => (el.hidden = el.dataset.src !== src));
+  $('auto').checked = S.auto[src];
   if (src !== 'mic') audio.stopMic(), ($('micBtn').textContent = 'Start microphone');
   if (src !== 'file') audio.stopFile(), ($('filePlay').textContent = 'Play');
   updateTone();
@@ -90,6 +94,7 @@ document.querySelectorAll('.seg').forEach((sg) => {
     if (name === 'source') return setSource(v);
     seg(name, v);
     if (name === 'wave') { S.wave = v; updateTone(); }
+    if (name === 'micDrive') { S.micDrive = v; notePitch = 0; }
     if (name === 'shape') { S.shape = v; buildPlate(); sand.sprinkle(S.count, S.shape); fit(); }
     if (name === 'drive') { S.drive = v; buildPlate(); }
   });
@@ -117,6 +122,7 @@ $('micBtn').addEventListener('click', async () => {
   }
 });
 $('sens').addEventListener('input', (e) => (S.sens = +e.target.value));
+$('fresh').addEventListener('change', (e) => (S.fresh = e.target.checked));
 $('sensFile').addEventListener('input', (e) => (S.sensFile = +e.target.value));
 $('fileIn').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -143,6 +149,7 @@ $('count').addEventListener('input', (e) => { S.count = +e.target.value; sand.re
 $('sprinkle').addEventListener('click', () => sand.sprinkle(S.count, S.shape));
 $('pause').addEventListener('click', togglePause);
 $('map').addEventListener('change', (e) => (S.map = e.target.checked));
+$('auto').addEventListener('change', (e) => { S.auto[S.source] = e.target.checked; lastKey = ''; });
 $('snap').addEventListener('click', () => {
   $('plate').toBlob((blob) => {
     const a = document.createElement('a');
@@ -249,6 +256,51 @@ function fit() {
 }
 new ResizeObserver(fit).observe($('plateWrap'));
 
+// ---------------------------------------------------------------- pitch tracking (mic)
+// Median of the last few pitch readings, so one noisy frame can't change the figure.
+// A new note is one that stays more than ~3% away from the old one for several frames;
+// with "fresh sand" on, the plate is re-sprinkled so the same note always starts from
+// the same evenly spread sand and so ends in the same figure.
+const pitchHist = [];
+let notePitch = 0, noteAway = 0;
+function trackPitch(p, a) {
+  if (!(p > 0)) { pitchHist.length = 0; return []; }
+  pitchHist.push(p);
+  if (pitchHist.length > 9) pitchHist.shift();
+  const sorted = [...pitchHist].sort((x, y) => x - y);
+  const med = sorted[sorted.length >> 1];
+  if (!notePitch || Math.abs(Math.log(med / notePitch)) > 0.03) {
+    if (++noteAway >= 6 || !notePitch) {
+      notePitch = med; noteAway = 0;
+      if (S.fresh) sand.sprinkle(S.count, S.shape);
+    }
+  } else {
+    noteAway = 0;
+    notePitch += (med - notePitch) * 0.2;
+  }
+  return [{ f: notePitch, a: Math.max(a, 0.5) }];
+}
+
+// ---------------------------------------------------------------- driving the plate
+/**
+ * Plate response to the given force peaks. With auto-gain on, the drive is scaled so the
+ * strongest point on the plate reaches the chosen drive strength, like turning up the
+ * amplifier until the sand moves. The shape of the vibration is untouched: away from a
+ * resonance it is the plate's real forced response, a mix of the nearby modes.
+ */
+function drivePlate(peaks, out) {
+  if (!S.auto[S.source]) return computeGamma(plate, peaks, S.Q, S.power, out);
+  if (!peaks.length) { out.fill(0); return { dom: null, peak: 0 }; }
+  const top = Math.max(...peaks.map((p) => p.a));
+  const rel = peaks.map((p) => ({ f: p.f, a: p.a / top }));
+  const res = computeGamma(plate, rel, S.Q, 1, out);
+  if (res.peak > 1e-9) {
+    const k = S.power / res.peak;
+    for (let q = 0; q < out.length; q++) out[q] *= k;
+  }
+  return { dom: res.dom, peak: res.peak > 1e-9 ? S.power : 0 };
+}
+
 // ---------------------------------------------------------------- main loop
 let last = performance.now(), specTick = 0;
 function frame(now) {
@@ -266,23 +318,28 @@ function frame(now) {
   if (S.source === 'tone') {
     peaks = toneHarmonics(S.freq, S.wave);
     const key = `${S.freq}|${S.wave}|${S.Q}|${S.power}|${S.shape}|${S.drive}`;
-    if (key !== lastKey) {
-      info = computeGamma(plate, peaks, S.Q, S.power, G);
-      lastKey = key;
+    const key2 = key + '|' + S.auto.tone;
+    if (key2 !== lastKey) {
+      info = drivePlate(peaks, G);
+      lastKey = key2;
     }
   } else {
     const live = S.source === 'mic' ? !!audio.micSrc : audio.filePlaying;
-    const r = live ? audio.analyse(S.source === 'mic' ? S.sens : S.sensFile) : { peaks: [], level: 0, spec: null };
+    const sens = S.source === 'mic' ? S.sens : S.sensFile;
+    // with auto-gain the sensitivity slider sets the noise gate instead of the loudness
+    const gate = S.auto[S.source] ? -48 - 9 * sens : -200;
+    const r = live ? audio.analyse(sens, gate) : { peaks: [], level: 0, spec: null };
     livePeaks = r.peaks; liveSpec = r.spec; binHz = r.binHz;
+    if (S.source === 'mic' && S.micDrive === 'pitch') livePeaks = trackPitch(r.pitch, r.pitchA);
     $('micLevel').style.width = `${(r.level * 100).toFixed(0)}%`;
     peaks = livePeaks;
-    const res = computeGamma(plate, peaks, S.Q, S.power, Gnew);
+    const res = drivePlate(peaks, Gnew);
     // the plate's vibration builds and decays over a few cycles, so smooth it slightly
     for (let q = 0; q < G.length; q++) G[q] += (Gnew[q] - G[q]) * 0.35;
     info = { dom: res.dom, peak: res.peak };
     if (S.source === 'mic') {
       $('micPitch').textContent = !audio.micSrc ? '—'
-        : peaks.length ? `Strongest: ${peaks[0].f.toFixed(1)} Hz · ${noteName(peaks[0].f)}` : 'Listening…';
+        : peaks.length ? `${S.micDrive === 'pitch' ? 'Your pitch' : 'Strongest'}: ${peaks[0].f.toFixed(1)} Hz · ${noteName(peaks[0].f)}` : 'Listening…';
     }
   }
 
