@@ -1,6 +1,6 @@
-import { N, makePlate, DRIVE_POINTS, computeGamma, responseCurve, resonances } from './plate.js?v=6';
-import { Sand, Renderer } from './sand.js?v=6';
-import { AudioEngine, toneHarmonics, noteName } from './audio.js?v=6';
+import { N, makePlate, DRIVE_POINTS, computeGamma, responseCurve, resonances } from './plate.js?v=7';
+import { Sand, Renderer } from './sand.js?v=7';
+import { AudioEngine, toneHarmonics, noteName } from './audio.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const FMIN = 20, FMAX = 6000;

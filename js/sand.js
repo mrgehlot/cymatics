@@ -7,7 +7,7 @@
 // depends on position: grains keep moving until they reach the region around a nodal
 // line where Gamma < 1, where they stop. That is the mechanism behind Chladni figures.
 
-import { N } from './plate.js?v=6';
+import { N } from './plate.js?v=7';
 
 export class Sand {
   constructor(max = 120000) {
