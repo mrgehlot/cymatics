@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const FMIN = 20, FMAX = 6000;
 
 const S = {
-  source: 'tone', freq: 0, wave: 'sine', sweep: false, hear: false, volume: 0.35,
+  source: 'tone', freq: 0, wave: 'sine', sweep: false, hear: true, volume: 0.35,
   shape: 'square', drive: 'center', power: 6, Q: 40, count: 45000,
   map: false, paused: false, sens: 1.5, sensFile: 1,
   // auto-gain per source: on for live sound so every frequency shows a figure
@@ -64,7 +64,19 @@ function setFreq(f, fromSliderInput = false) {
   updateTone();
 }
 
+// Browsers only allow audio after a user gesture, so the tone starts on the first
+// click, tap or key press anywhere on the page and then follows every change.
+let unlocked = false;
+const unlock = (e) => {
+  if (unlocked) return;
+  unlocked = true;
+  if (e.target && e.target.id === 'hear') return; // its own change handler decides
+  updateTone();
+};
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, unlock, { capture: true }));
+
 function updateTone() {
+  if (!unlocked) return;
   if (!audio.ctx && !S.hear) return;
   audio.setTone({ on: S.source === 'tone' && S.hear, freq: S.freq, wave: S.wave, volume: S.volume });
 }

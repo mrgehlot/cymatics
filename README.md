@@ -8,7 +8,7 @@ A physically based Chladni plate in the browser. Sprinkle sand on a vibrating me
 
 ## What you can do
 
-- **Tone generator.** Pick any frequency from 20 Hz to 6 kHz, nudge it by 1 Hz, 10 Hz or an octave, or let it sweep slowly. Sine, triangle, square and saw waves drive the plate with their real harmonics.
+- **Tone generator.** Pick any frequency from 20 Hz to 6 kHz, nudge it by 1 Hz, 10 Hz or an octave, or let it sweep slowly. Sine, triangle, square and saw waves drive the plate with their real harmonics. You hear the tone you pick (it starts on your first click, as browsers require), and it follows the slider, the nudges, the resonance list and the sweep.
 - **Microphone.** Hum, sing, whistle or play an instrument and every pitch forms a figure. By default the plate follows your pitch: the fundamental is found by harmonic product spectrum and median-smoothed, and each new note gets fresh sand. That makes the same note give the same figure every time. Switch to *Full sound* to drive the plate with all your overtones at once.
 - **Auto-gain** (on for mic and file) scales the drive so sand moves at any frequency, like turning up the amplifier. Between resonances the plate still has a real forced shape, a mix of its nearby modes, and that is what you see.
 - **Audio file.** Play a song from your device. It never leaves your browser.
