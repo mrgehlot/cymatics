@@ -382,3 +382,6 @@ setFreq(firstRes[Math.min(9, firstRes.length - 1)].f);
 fit();
 sand.sprinkle(S.count, S.shape);
 requestAnimationFrame(frame);
+
+// handle for debugging from the browser console
+window.cymatics = { audio, state: S };
